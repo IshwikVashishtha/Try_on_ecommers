@@ -6,6 +6,10 @@ from gradio_client import Client, handle_file
 from PIL import Image
 import tempfile ,logging , os ,io
 from dotenv import load_dotenv
+from rembg import new_session, remove
+
+
+SESSION = new_session("u2net_human_seg")
 
 load_dotenv()
 
@@ -35,7 +39,8 @@ try:
     logger.info("AI Model connection established!")
 except Exception as e:
     logger.error(f"Failed to connect to AI: {e}")
-    client = None
+    client = Nonere
+
 
 def process_and_resize_image(img_data: bytes, max_size: tuple = (1024, 1024)) -> Image.Image:
     """Helper function to resize giant images to prevent server RAM crashes."""
@@ -43,9 +48,26 @@ def process_and_resize_image(img_data: bytes, max_size: tuple = (1024, 1024)) ->
     img.thumbnail(max_size, Image.Resampling.LANCZOS)
     return img
 
+def remove_background(image_bytes: bytes) -> bytes:
+    """Removes the background from image and returns transparent PNG image."""
+    updated_image_bytes = remove(
+        image_bytes,
+        session=SESSION,
+        post_process_mask=True,
+        bgcolor=(255, 255, 255, 255), # white background
+    )
+    # image = Image.open(io.BytesIO(updated_image_bytes))
+    # image.save("updated_image.png")
+    
+
+    return updated_image_bytes
+
+
+
 @app.post("/tryon")
 async def try_on(
     user_image: UploadFile = File(..., description="Photo of the user"),
+    clothing_type: str = File(..., description="Type of clothing item"),
     product_image: UploadFile = File(..., description="Photo of the clothing item")
 ):
     if client is None:
@@ -56,6 +78,8 @@ async def try_on(
     try:
         # 1. Read and instantly resize images to prevent Out-Of-Memory (OOM) crashes
         user_img_data = await user_image.read()
+        user_img_data = remove_background(user_img_data)
+
         product_img_data = await product_image.read()
         
         user_img = process_and_resize_image(user_img_data)
@@ -77,10 +101,10 @@ async def try_on(
             client.predict,
             dict={"background": handle_file(user_path), "layers": [], "composite": None},
             garm_img=handle_file(product_path),
-            garment_des="Clothing item",
+            garment_des=clothing_type,
             is_checked=True,
             is_checked_crop=False,
-            denoise_steps=30,
+            denoise_steps=40,
             seed=42,
             api_name="/tryon"
         )

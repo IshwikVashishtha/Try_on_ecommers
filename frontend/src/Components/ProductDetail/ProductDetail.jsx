@@ -144,6 +144,7 @@ const ProductDetail = () => {
     ...product,
     name: product.title,
     image: product.image,
+
   };
   const isInWishlist = state.wishlist.some((p) => p.id === product.id);
   const productPrice = Number(product.price) || 0;
@@ -244,12 +245,14 @@ const handleTryOn = async () => {
 
       // 2. Fetch the current product image and convert to Blob
       const productResponse = await fetch(baseImages[0]);
+      const clothing_type = product.description;
       if (!productResponse.ok) throw new Error("Failed to fetch product image from store");
       const productBlob = await productResponse.blob();
 
       // 3. Prepare FormData for the backend
       const formData = new FormData();
       formData.append("user_image", userBlob, "user.jpg");
+      formData.append("clothing_type", clothing_type);
       formData.append("product_image", productBlob, "product.jpg");
 
       // 4. Call the FastAPI backend
