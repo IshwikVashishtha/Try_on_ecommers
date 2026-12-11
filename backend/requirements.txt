@@ -4,4 +4,4 @@ python-multipart
 gradio-client
 pillow
 python-dotenv
-rembg==2.0.89
+rembg[cpu]==2.0.89
